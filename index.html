@@ -104,6 +104,114 @@
       line-height:1.7;
     }
 
+    /* DIRECTORIO DE NPC */
+
+    .npc-section {
+      background:#131b14;
+      border-top:1px solid #344535;
+      border-bottom:1px solid #344535;
+    }
+
+    .npc-description {
+      color:#bdc8b8;
+      margin-top:-18px;
+      margin-bottom:30px;
+      line-height:1.6;
+    }
+
+    .npc-grid {
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+      gap:20px;
+      text-align:left;
+    }
+
+    .npc-card {
+      background:#1b251c;
+      border:1px solid #344535;
+      border-radius:12px;
+      padding:22px;
+      text-align:center;
+      transition:transform .2s, border-color .2s;
+    }
+
+    .npc-card:hover {
+      transform:translateY(-4px);
+      border-color:#a6df76;
+    }
+
+    .npc-skin {
+      width:110px;
+      height:110px;
+      object-fit:contain;
+      image-rendering:pixelated;
+      margin-bottom:12px;
+    }
+
+    .npc-card h3 {
+      color:#a6df76;
+      font-size:20px;
+      margin-bottom:7px;
+      overflow-wrap:anywhere;
+    }
+
+    .npc-owner {
+      color:#bdc8b8;
+      font-size:13px;
+      margin-bottom:18px;
+      overflow-wrap:anywhere;
+    }
+
+    .npc-stats {
+      display:grid;
+      grid-template-columns:repeat(2,1fr);
+      gap:9px;
+      margin-bottom:18px;
+    }
+
+    .npc-stat {
+      background:#263327;
+      padding:10px 5px;
+      border-radius:7px;
+    }
+
+    .npc-stat span {
+      display:block;
+      color:#a6df76;
+      font-size:11px;
+      margin-bottom:5px;
+    }
+
+    .npc-stat strong {
+      font-size:17px;
+    }
+
+    .npc-profile-button {
+      display:block;
+      background:#8bc65b;
+      color:#101510;
+      padding:11px;
+      border-radius:7px;
+      text-decoration:none;
+      font-weight:bold;
+      font-size:14px;
+    }
+
+    .npc-profile-button:hover {
+      background:#a6df76;
+    }
+
+    .npc-message {
+      grid-column:1 / -1;
+      padding:25px;
+      background:#1b251c;
+      border:1px solid #344535;
+      border-radius:10px;
+      color:#bdc8b8;
+      line-height:1.6;
+      text-align:center;
+    }
+
     .coins {
       background:#172318;
       border-top:1px solid #344535;
@@ -124,6 +232,8 @@
       border-top:1px solid #29352a;
     }
 
+    [hidden] { display:none !important; }
+
     @media(max-width:700px) {
       header { flex-direction:column; }
       nav { justify-content:center; gap:14px; }
@@ -138,6 +248,7 @@
   <div class="logo">BENJALEANN</div>
 
   <nav>
+    <a href="#npcs">NPCs</a>
     <a href="#rankings">Rankings</a>
     <a href="#tienda">Tienda</a>
     <a href="#coins">Coins</a>
@@ -160,6 +271,22 @@
     <h1>EL SERVER DEL CHAT</h1>
     <h1><span>DE BENJALEANN</span></h1>
     <h2>BIENVENIDO AL SERVIDOR</h2>
+  </section>
+
+  <!-- DIRECTORIO DE NPC -->
+
+  <section class="section npc-section" id="npcs">
+    <h2>NPCs DEL SERVIDOR</h2>
+
+    <p class="npc-description">
+      Conoce a todos los miembros del servidor y descubre sus personajes.
+    </p>
+
+    <div class="npc-grid" id="npcContainer">
+      <div class="npc-message">
+        Cargando NPCs del servidor...
+      </div>
+    </div>
   </section>
 
   <section class="section" id="rankings">
@@ -223,8 +350,8 @@
 <script>
   const SUPABASE_URL = "https://wbyzgjonvhrvgxkhqcln.supabase.co";
 
-  // Pega aquí tu clave sb_publishable_...
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ixUtZdRvO_d0qi7x-hXcJg_98xyxNPd";
+  const SUPABASE_PUBLISHABLE_KEY =
+    "sb_publishable_ixUtZdRvO_d0qi7x-hXcJg_98xyxNPd";
 
   const { createClient } = window.supabase;
 
@@ -300,7 +427,144 @@
     updateInterface(session?.user ?? null);
   });
 
+  // ======================================
+  // DIRECTORIO PUBLICO DE NPC
+  // ======================================
+
+  function crearTarjetaNPC(npc) {
+    const card = document.createElement("article");
+    card.className = "npc-card";
+
+    const skin = document.createElement("img");
+    skin.className = "npc-skin";
+    skin.alt = "Skin de " + npc.minecraft_username;
+    skin.loading = "lazy";
+
+    skin.src =
+      "https://mc-heads.net/body/" +
+      encodeURIComponent(npc.minecraft_username) +
+      "/110";
+
+    skin.onerror = () => {
+      skin.src =
+        "https://mc-heads.net/avatar/" +
+        encodeURIComponent(npc.minecraft_username) +
+        "/110";
+    };
+
+    const name = document.createElement("h3");
+    name.textContent = npc.minecraft_username;
+
+    const owner = document.createElement("p");
+    owner.className = "npc-owner";
+    owner.textContent =
+      "Kick: @" + (npc.kick_username || "Desconocido");
+
+    const stats = document.createElement("div");
+    stats.className = "npc-stats";
+
+    const statData = [
+      ["NIVEL", npc.level ?? 1],
+      ["KILLS", npc.kills ?? 0],
+      ["CORAZONES", npc.hearts ?? 10],
+      ["EXPERIENCIA", (npc.experience ?? 0) + " XP"]
+    ];
+
+    for (const [label, value] of statData) {
+      const stat = document.createElement("div");
+      stat.className = "npc-stat";
+
+      const statLabel = document.createElement("span");
+      statLabel.textContent = label;
+
+      const statValue = document.createElement("strong");
+      statValue.textContent = value;
+
+      stat.appendChild(statLabel);
+      stat.appendChild(statValue);
+      stats.appendChild(stat);
+    }
+
+    const profileButton = document.createElement("a");
+    profileButton.className = "npc-profile-button";
+    profileButton.textContent = "Ver perfil";
+
+    const profileUrl = new URL(
+      "npc/index.html",
+      window.location.href
+    );
+
+    profileUrl.searchParams.set(
+      "username",
+      npc.minecraft_username
+    );
+
+    profileButton.href = profileUrl.href;
+
+    card.appendChild(skin);
+    card.appendChild(name);
+    card.appendChild(owner);
+    card.appendChild(stats);
+    card.appendChild(profileButton);
+
+    return card;
+  }
+
+  async function cargarDirectorioNPCs() {
+    const container = document.getElementById("npcContainer");
+
+    try {
+      const { data, error } = await supabaseClient.rpc(
+        "get_public_npc_profiles"
+      );
+
+      if (error) throw error;
+
+      container.replaceChildren();
+
+      if (!Array.isArray(data) || data.length === 0) {
+        const message = document.createElement("div");
+        message.className = "npc-message";
+        message.textContent =
+          "Todavía no hay NPCs registrados en el servidor.";
+
+        container.appendChild(message);
+        return;
+      }
+
+      const npcs = [...data].sort((a, b) =>
+        String(a.minecraft_username || "").localeCompare(
+          String(b.minecraft_username || "")
+        )
+      );
+
+      for (const npc of npcs) {
+        if (!npc.minecraft_username) continue;
+
+        container.appendChild(crearTarjetaNPC(npc));
+      }
+
+      if (container.children.length === 0) {
+        container.textContent =
+          "No se encontraron NPCs para mostrar.";
+      }
+
+    } catch (error) {
+      console.error("Error cargando directorio de NPCs:", error);
+
+      container.replaceChildren();
+
+      const message = document.createElement("div");
+      message.className = "npc-message";
+      message.textContent =
+        "No se pudo cargar el directorio de NPCs. Inténtalo más tarde.";
+
+      container.appendChild(message);
+    }
+  }
+
   initializeAuth();
+  cargarDirectorioNPCs();
 </script>
 
 </body>
