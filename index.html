@@ -182,9 +182,7 @@
       margin-bottom:5px;
     }
 
-    .npc-stat strong {
-      font-size:17px;
-    }
+    .npc-stat strong { font-size:17px; }
 
     .npc-profile-button {
       display:block;
@@ -197,9 +195,7 @@
       font-size:14px;
     }
 
-    .npc-profile-button:hover {
-      background:#a6df76;
-    }
+    .npc-profile-button:hover { background:#a6df76; }
 
     .npc-message {
       grid-column:1 / -1;
@@ -210,6 +206,89 @@
       color:#bdc8b8;
       line-height:1.6;
       text-align:center;
+    }
+
+    /* TIENDA */
+
+    .shop-section {
+      background:#101510;
+    }
+
+    .shop-description {
+      color:#bdc8b8;
+      line-height:1.6;
+      margin-top:-18px;
+      margin-bottom:35px;
+    }
+
+    .shop-category {
+      margin-top:45px;
+    }
+
+    .shop-category h3 {
+      color:#a6df76;
+      font-size:25px;
+      text-align:left;
+      margin-bottom:20px;
+    }
+
+    .shop-grid {
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+      gap:16px;
+      text-align:left;
+    }
+
+    .shop-card {
+      background:#1b251c;
+      border:1px solid #344535;
+      border-radius:10px;
+      padding:22px;
+      transition:border-color .2s, transform .2s;
+    }
+
+    .shop-card:hover {
+      border-color:#a6df76;
+      transform:translateY(-3px);
+    }
+
+    .shop-card h4 {
+      color:#f2f2e9;
+      font-size:17px;
+      margin-bottom:10px;
+    }
+
+    .shop-card p {
+      color:#bdc8b8;
+      font-size:13px;
+      line-height:1.5;
+      margin-bottom:7px;
+    }
+
+    .shop-price {
+      color:#a6df76;
+      font-weight:bold;
+      font-size:18px;
+      margin-top:15px;
+    }
+
+    .shop-status {
+      padding:22px;
+      background:#1b251c;
+      border:1px solid #344535;
+      border-radius:9px;
+      color:#bdc8b8;
+      line-height:1.6;
+    }
+
+    .shop-notice {
+      margin-top:35px;
+      padding:22px;
+      background:#202b20;
+      border:1px solid #60794d;
+      border-radius:8px;
+      color:#dce8d5;
+      line-height:1.7;
     }
 
     .coins {
@@ -238,6 +317,7 @@
       header { flex-direction:column; }
       nav { justify-content:center; gap:14px; }
       .auth-area { justify-content:center; }
+      .section { padding:55px 6%; }
     }
   </style>
 </head>
@@ -307,30 +387,26 @@
     </div>
   </section>
 
-  <section class="section" id="tienda">
-    <h2>TIENDA</h2>
+  <!-- TIENDA CONECTADA A SUPABASE -->
 
-    <div class="cards">
-      <article class="card">
-        <h3>Armas y armaduras</h3>
-        <p>Equipamiento para tu NPC.</p>
-        <p>Consulta las opciones disponibles y sus precios.</p>
-        <div class="price">Precios próximamente</div>
-      </article>
+  <section class="section shop-section" id="tienda">
+    <h2>TIENDA CHATTER MOD</h2>
 
-      <article class="card">
-        <h3>Aumento de corazones</h3>
-        <p>Mejora la capacidad máxima de vida de tu NPC.</p>
-        <p>Paquete pequeño: +1 corazón.</p>
-        <p>Paquete mediano: +5 corazones.</p>
-        <p>Paquete grande: +10 corazones.</p>
-        <p>Máximo permitido: 50 corazones.</p>
-        <div class="price">Precios próximamente</div>
-      </article>
+    <p class="shop-description">
+      Equipa a tu NPC y mejora sus corazones utilizando Chatter Coins.
+    </p>
+
+    <div id="shopContainer">
+      <div class="shop-status">
+        Cargando productos de la tienda...
+      </div>
     </div>
 
-    <div class="notice">
-      Para crear tu NPC y comprar artículos necesitas tener rango VIP, MOD o SUB en el canal de Benjaleann.
+    <div class="shop-notice">
+      Para crear tu NPC y comprar artículos necesitas tener rango
+      VIP, MOD o SUB en el canal de Benjaleann.
+      <br>
+      <strong>Las compras estarán disponibles próximamente.</strong>
     </div>
   </section>
 
@@ -446,6 +522,7 @@
       "/110";
 
     skin.onerror = () => {
+      skin.onerror = null;
       skin.src =
         "https://mc-heads.net/avatar/" +
         encodeURIComponent(npc.minecraft_username) +
@@ -540,7 +617,6 @@
 
       for (const npc of npcs) {
         if (!npc.minecraft_username) continue;
-
         container.appendChild(crearTarjetaNPC(npc));
       }
 
@@ -563,8 +639,163 @@
     }
   }
 
+  // ======================================
+  // CATALOGO PUBLICO DE LA TIENDA
+  // ======================================
+
+  function formatearCoins(cantidad) {
+    return Number(cantidad).toLocaleString("es-CL") + " coins";
+  }
+
+  function crearTarjetaProducto(producto) {
+    const card = document.createElement("article");
+    card.className = "shop-card";
+
+    const name = document.createElement("h4");
+    name.textContent = producto.display_name;
+
+    const categoryText = document.createElement("p");
+
+    if (producto.category === "armor") {
+      categoryText.textContent =
+        "Armadura · " + producto.material;
+    } else if (producto.category === "weapon") {
+      categoryText.textContent =
+        "Arma · " + producto.material;
+    } else {
+      categoryText.textContent =
+        "Paquete de corazones";
+    }
+
+    const quantityText = document.createElement("p");
+
+    if (producto.category === "hearts") {
+      quantityText.textContent =
+        "+" + producto.quantity + " corazón(es)";
+    } else if (producto.category === "armor") {
+      quantityText.textContent =
+        "Ranura: " + producto.equipment_slot;
+    } else {
+      quantityText.textContent =
+        "Ranura: mano principal";
+    }
+
+    const price = document.createElement("div");
+    price.className = "shop-price";
+    price.textContent = formatearCoins(producto.price);
+
+    card.appendChild(name);
+    card.appendChild(categoryText);
+    card.appendChild(quantityText);
+    card.appendChild(price);
+
+    return card;
+  }
+
+  function crearCategoriaTienda(titulo, productos) {
+    const section = document.createElement("section");
+    section.className = "shop-category";
+
+    const heading = document.createElement("h3");
+    heading.textContent = titulo;
+
+    const grid = document.createElement("div");
+    grid.className = "shop-grid";
+
+    for (const producto of productos) {
+      grid.appendChild(crearTarjetaProducto(producto));
+    }
+
+    section.appendChild(heading);
+    section.appendChild(grid);
+
+    return section;
+  }
+
+  async function cargarCatalogoTienda() {
+    const container = document.getElementById("shopContainer");
+
+    try {
+      const { data, error } = await supabaseClient
+        .from("shop_catalog")
+        .select(
+          "id, category, display_name, item_id, equipment_slot, material, quantity, price, sort_order"
+        )
+        .eq("active", true)
+        .order("sort_order", { ascending: true });
+
+      if (error) throw error;
+
+      container.replaceChildren();
+
+      if (!Array.isArray(data) || data.length === 0) {
+        const message = document.createElement("div");
+        message.className = "shop-status";
+        message.textContent =
+          "No hay productos disponibles en la tienda.";
+
+        container.appendChild(message);
+        return;
+      }
+
+      const armaduras = data.filter(
+        producto => producto.category === "armor"
+      );
+
+      const armas = data.filter(
+        producto => producto.category === "weapon"
+      );
+
+      const corazones = data.filter(
+        producto => producto.category === "hearts"
+      );
+
+      if (armas.length > 0) {
+        container.appendChild(
+          crearCategoriaTienda("⚔️ ARMAS", armas)
+        );
+      }
+
+      if (armaduras.length > 0) {
+        container.appendChild(
+          crearCategoriaTienda("🛡️ ARMADURAS", armaduras)
+        );
+      }
+
+      if (corazones.length > 0) {
+        container.appendChild(
+          crearCategoriaTienda("❤️ AUMENTO DE CORAZONES", corazones)
+        );
+      }
+
+      console.log(
+        "Catálogo cargado correctamente:",
+        data.length,
+        "productos"
+      );
+
+    } catch (error) {
+      console.error("Error cargando catálogo:", error);
+
+      container.replaceChildren();
+
+      const message = document.createElement("div");
+      message.className = "shop-status";
+      message.textContent =
+        "No se pudo cargar la tienda. Inténtalo más tarde.";
+
+      container.appendChild(message);
+    }
+  }
+
+  // ======================================
+  // INICIALIZACION
+  // ======================================
+
   initializeAuth();
   cargarDirectorioNPCs();
+  cargarCatalogoTienda();
+
 </script>
 
 </body>
