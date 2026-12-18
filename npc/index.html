@@ -302,15 +302,62 @@ h2 {
   padding: 15px;
 }
 
-@media(max-width: 750px) {
-  .inventory-grid {
-    gap: 3px;
-  }
+/* OBJETOS DISPONIBLES */
 
-  .inventory-slot .quantity {
-    font-size: 10px;
-    line-height: 12px;
-  }
+.owned-equipment-section {
+  margin-top: 28px;
+}
+
+.owned-equipment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+}
+
+.owned-item {
+  background: #263327;
+  border: 1px solid #405440;
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+  min-width: 0;
+}
+
+.owned-item img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  margin-bottom: 8px;
+}
+
+.owned-item-name {
+  color: white;
+  font-size: 13px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.owned-item-detail {
+  color: #aebcae;
+  font-size: 11px;
+  margin-top: 6px;
+}
+
+.owned-item-status {
+  display: inline-block;
+  margin-top: 9px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #354735;
+  color: #a6df76;
+  font-size: 10px;
+}
+
+.owned-empty {
+  color: #aebcae;
+  font-size: 13px;
+  padding: 12px 0;
 }
 
 .message {
@@ -343,6 +390,17 @@ footer {
     grid-template-columns: 1fr;
   }
 
+  .inventory-grid {
+    gap: 3px;
+  }
+
+  .inventory-slot .quantity {
+    font-size: 10px;
+    line-height: 12px;
+  }
+}
+
+@media(max-width: 750px) {
   .inventory-grid {
     grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 4px;
@@ -481,6 +539,16 @@ footer {
             <p class="inventory-loading">
               Cargando inventario...
             </p>
+          </div>
+
+          <div class="owned-equipment-section">
+            <h2>⚔️ Objetos disponibles</h2>
+
+            <div id="ownedEquipmentContainer">
+              <p class="inventory-loading">
+                Cargando objetos disponibles...
+              </p>
+            </div>
           </div>
 
           <p class="private-note">
@@ -719,6 +787,72 @@ function crearInventario(inventory) {
 
 
 // ======================================
+// OBJETOS DISPONIBLES DEL NPC
+// ======================================
+
+function crearObjetosDisponibles(items) {
+  const container = $("ownedEquipmentContainer");
+  container.replaceChildren();
+
+  if (!Array.isArray(items) || items.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "owned-empty";
+    empty.textContent = "Todavía no tienes objetos disponibles.";
+    container.appendChild(empty);
+    return;
+  }
+
+  const grid = document.createElement("div");
+  grid.className = "owned-equipment-grid";
+
+  for (const item of items) {
+    const card = document.createElement("div");
+    card.className = "owned-item";
+
+    const image = document.createElement("img");
+    image.alt = item.item_id || "Objeto";
+    crearTextura(item.item_id, image);
+    card.appendChild(image);
+
+    const name = document.createElement("p");
+    name.className = "owned-item-name";
+    name.textContent = item.product_name || item.item_id || "Objeto";
+    card.appendChild(name);
+
+    const slotNames = {
+      helmet: "Casco",
+      chestplate: "Pechera",
+      leggings: "Pantalones",
+      boots: "Botas",
+      mainhand: "Mano principal"
+    };
+
+    const detail = document.createElement("p");
+    detail.className = "owned-item-detail";
+    detail.textContent =
+      (slotNames[item.equipment_slot] || "Equipamiento") +
+      " · Cantidad: " + Number(item.quantity || 1);
+
+    card.appendChild(detail);
+
+    const status = document.createElement("span");
+    status.className = "owned-item-status";
+
+    if (item.status === "pending_delivery") {
+      status.textContent = "Pendiente de sincronización";
+    } else {
+      status.textContent = "Disponible";
+    }
+
+    card.appendChild(status);
+    grid.appendChild(card);
+  }
+
+  container.appendChild(grid);
+}
+
+
+// ======================================
 // DATOS PRIVADOS DEL PROPIETARIO
 // ======================================
 
@@ -767,6 +901,12 @@ async function cargarDatosPrivados(username) {
 
   crearInventario(
     Array.isArray(data.inventory) ? data.inventory : []
+  );
+
+  crearObjetosDisponibles(
+    Array.isArray(data.owned_equipment)
+      ? data.owned_equipment
+      : []
   );
 
   $("privateLocked").hidden = true;
@@ -841,7 +981,7 @@ async function cargarNPC() {
     // Equipamiento público: se carga para cualquier visitante.
     await cargarEquipamiento(npc.minecraft_username);
 
-    // Los datos privados solo se consultan para el usuario autenticado.
+    // Los datos privados solo se consultan para el propietario.
     await cargarDatosPrivados(npc.minecraft_username);
 
   } catch (err) {
