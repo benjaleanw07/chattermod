@@ -76,36 +76,6 @@
     .section { padding:70px 8%; text-align:center; }
     .section h2 { font-size:32px; margin-bottom:35px; }
 
-    .cards {
-      display:grid;
-      grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-      gap:20px;
-    }
-
-    .card {
-      background:#1b251c;
-      border:1px solid #344535;
-      padding:30px;
-      border-radius:10px;
-      text-align:left;
-    }
-
-    .card h3 { color:#a6df76; margin-bottom:14px; font-size:21px; }
-    .card p { color:#bdc8b8; line-height:1.6; margin-bottom:12px; }
-    .price { color:#a6df76; font-weight:bold; margin-top:18px; }
-
-    .notice {
-      margin-top:30px;
-      padding:22px;
-      background:#202b20;
-      border:1px solid #60794d;
-      border-radius:8px;
-      color:#dce8d5;
-      line-height:1.7;
-    }
-
-    /* DIRECTORIO DE NPC */
-
     .npc-section {
       background:#131b14;
       border-top:1px solid #344535;
@@ -164,14 +134,14 @@
 
     .npc-stats {
       display:grid;
-      grid-template-columns:repeat(2,1fr);
+      grid-template-columns:1fr;
       gap:9px;
       margin-bottom:18px;
     }
 
     .npc-stat {
       background:#263327;
-      padding:10px 5px;
+      padding:12px;
       border-radius:7px;
     }
 
@@ -182,7 +152,7 @@
       margin-bottom:5px;
     }
 
-    .npc-stat strong { font-size:17px; }
+    .npc-stat strong { font-size:20px; }
 
     .npc-profile-button {
       display:block;
@@ -241,11 +211,35 @@
       border-radius:10px;
       padding:22px;
       transition:border-color .2s, transform .2s;
+      text-align:center;
     }
 
     .shop-card:hover {
       border-color:#a6df76;
       transform:translateY(-3px);
+    }
+
+    .shop-icon-container {
+      width:100%;
+      height:105px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      margin-bottom:15px;
+      background:#263327;
+      border-radius:8px;
+    }
+
+    .shop-icon {
+      width:76px;
+      height:76px;
+      object-fit:contain;
+      image-rendering:pixelated;
+    }
+
+    .shop-heart-icon {
+      font-size:65px;
+      line-height:1;
     }
 
     .shop-card h4 {
@@ -376,7 +370,6 @@
 
   <nav>
     <a href="#npcs">NPCs</a>
-    <a href="#rankings">Rankings</a>
     <a href="#tienda">Tienda</a>
     <a href="#coins">Coins</a>
   </nav>
@@ -411,24 +404,6 @@
       <div class="npc-message">
         Cargando NPCs del servidor...
       </div>
-    </div>
-  </section>
-
-  <section class="section" id="rankings">
-    <h2>RANKINGS</h2>
-
-    <div class="cards">
-      <article class="card">
-        <h3>⚔ Ranking de Kills</h3>
-        <p>Clasificación de los NPCs con más eliminaciones.</p>
-        <p>Los resultados aparecerán cuando el servidor esté conectado.</p>
-      </article>
-
-      <article class="card">
-        <h3>🏆 Ranking de Nivel</h3>
-        <p>Clasificación de los NPCs con mayor nivel.</p>
-        <p>Los resultados aparecerán cuando el servidor esté conectado.</p>
-      </article>
     </div>
   </section>
 
@@ -775,27 +750,22 @@
     const stats = document.createElement("div");
     stats.className = "npc-stats";
 
-    const statData = [
-      ["NIVEL", npc.level ?? 1],
-      ["KILLS", npc.kills ?? 0],
-      ["CORAZONES", npc.hearts ?? 10],
-      ["EXPERIENCIA", (npc.experience ?? 0) + " XP"]
-    ];
+    const stat = document.createElement("div");
+    stat.className = "npc-stat";
 
-    for (const [label, value] of statData) {
-      const stat = document.createElement("div");
-      stat.className = "npc-stat";
+    const statLabel = document.createElement("span");
+    statLabel.textContent = "CORAZONES";
 
-      const statLabel = document.createElement("span");
-      statLabel.textContent = label;
+    const statValue = document.createElement("strong");
+    const corazonesBase = Number(npc.hearts ?? 10);
+    const corazonesExtra = Number(npc.bonus_hearts ?? 0);
 
-      const statValue = document.createElement("strong");
-      statValue.textContent = value;
+    statValue.textContent =
+      "❤️ " + (corazonesBase + corazonesExtra);
 
-      stat.appendChild(statLabel);
-      stat.appendChild(statValue);
-      stats.appendChild(stat);
-    }
+    stat.appendChild(statLabel);
+    stat.appendChild(statValue);
+    stats.appendChild(stat);
 
     const profileButton = document.createElement("a");
     profileButton.className = "npc-profile-button";
@@ -882,9 +852,64 @@
     return Number(cantidad).toLocaleString("es-CL") + " coins";
   }
 
+  // Obtiene la textura del objeto desde Minecraft 1.20.1.
+  function obtenerIconoProducto(producto) {
+    if (producto.category === "hearts") {
+      return null;
+    }
+
+    let itemId = String(producto.item_id || "").trim();
+
+    // Elimina el namespace minecraft: si existe.
+    itemId = itemId.replace(/^minecraft:/, "");
+
+    // Evita construir rutas con caracteres no válidos.
+    if (!/^[a-z0-9_./-]+$/i.test(itemId)) {
+      return null;
+    }
+
+    return (
+      "https://mcasset.cloud/1.20.1/assets/minecraft/textures/item/" +
+      itemId +
+      ".png"
+    );
+  }
+
   function crearTarjetaProducto(producto) {
     const card = document.createElement("article");
     card.className = "shop-card";
+
+    // ICONO DEL PRODUCTO
+    const iconContainer = document.createElement("div");
+    iconContainer.className = "shop-icon-container";
+
+    if (producto.category === "hearts") {
+      const heartIcon = document.createElement("span");
+      heartIcon.className = "shop-heart-icon";
+      heartIcon.textContent = "❤️";
+      iconContainer.appendChild(heartIcon);
+    } else {
+      const iconUrl = obtenerIconoProducto(producto);
+
+      if (iconUrl) {
+        const icon = document.createElement("img");
+        icon.className = "shop-icon";
+        icon.alt = producto.display_name;
+        icon.loading = "lazy";
+        icon.src = iconUrl;
+
+        icon.onerror = () => {
+          icon.onerror = null;
+          iconContainer.textContent = "📦";
+          iconContainer.style.fontSize = "45px";
+        };
+
+        iconContainer.appendChild(icon);
+      } else {
+        iconContainer.textContent = "📦";
+        iconContainer.style.fontSize = "45px";
+      }
+    }
 
     const name = document.createElement("h4");
     name.textContent = producto.display_name;
@@ -932,6 +957,7 @@
       comprarProducto(producto, buyButton);
     });
 
+    card.appendChild(iconContainer);
     card.appendChild(name);
     card.appendChild(categoryText);
     card.appendChild(quantityText);
