@@ -210,9 +210,7 @@
 
     /* TIENDA */
 
-    .shop-section {
-      background:#101510;
-    }
+    .shop-section { background:#101510; }
 
     .shop-description {
       color:#bdc8b8;
@@ -221,9 +219,7 @@
       margin-bottom:35px;
     }
 
-    .shop-category {
-      margin-top:45px;
-    }
+    .shop-category { margin-top:45px; }
 
     .shop-category h3 {
       color:#a6df76;
@@ -291,6 +287,28 @@
       line-height:1.7;
     }
 
+    .buy-button {
+      display:block;
+      width:100%;
+      margin-top:18px;
+      padding:12px;
+      border:0;
+      border-radius:7px;
+      background:#8bc65b;
+      color:#101510;
+      font-weight:bold;
+      cursor:pointer;
+      font-size:14px;
+    }
+
+    .buy-button:hover { background:#a6df76; }
+
+    .buy-button:disabled {
+      background:#465344;
+      color:#bdc8b8;
+      cursor:not-allowed;
+    }
+
     .coins {
       background:#172318;
       border-top:1px solid #344535;
@@ -302,6 +320,35 @@
       color:#a6df76;
       font-weight:bold;
       margin:18px 0;
+    }
+
+    #purchase-status {
+      margin-top:18px;
+      padding:14px;
+      border-radius:7px;
+      line-height:1.5;
+      display:none;
+    }
+
+    #purchase-status.success {
+      display:block;
+      background:#203522;
+      border:1px solid #75a957;
+      color:#b9ed9b;
+    }
+
+    #purchase-status.error {
+      display:block;
+      background:#382323;
+      border:1px solid #a45b5b;
+      color:#ffc1c1;
+    }
+
+    #purchase-status.info {
+      display:block;
+      background:#263327;
+      border:1px solid #60794d;
+      color:#dce8d5;
     }
 
     footer {
@@ -353,8 +400,6 @@
     <h2>BIENVENIDO AL SERVIDOR</h2>
   </section>
 
-  <!-- DIRECTORIO DE NPC -->
-
   <section class="section npc-section" id="npcs">
     <h2>NPCs DEL SERVIDOR</h2>
 
@@ -387,8 +432,6 @@
     </div>
   </section>
 
-  <!-- TIENDA CONECTADA A SUPABASE -->
-
   <section class="section shop-section" id="tienda">
     <h2>TIENDA CHATTER MOD</h2>
 
@@ -402,18 +445,22 @@
       </div>
     </div>
 
+    <div id="purchase-status"></div>
+
     <div class="shop-notice">
       Para crear tu NPC y comprar artículos necesitas tener rango
       VIP, MOD o SUB en el canal de Benjaleann.
       <br>
-      <strong>Las compras estarán disponibles próximamente.</strong>
+      <strong>Las compras se guardan aunque Minecraft esté cerrado.</strong>
+      <br>
+      Comprar un artículo no lo equipa automáticamente.
     </div>
   </section>
 
   <section class="section coins" id="coins">
     <h2>CHATTER COINS</h2>
-    <p>Tu saldo personal de monedas estará disponible al iniciar sesión.</p>
-    <div class="coin-number">🪙 COINS</div>
+    <p>Tu saldo personal de monedas:</p>
+    <div class="coin-number" id="coinBalance">🪙 Inicia sesión</div>
     <p>Acumula monedas y úsalas en la tienda del servidor.</p>
   </section>
 
@@ -446,11 +493,18 @@
   const loginButton = document.getElementById("login-button");
   const logoutButton = document.getElementById("logout-button");
   const authStatus = document.getElementById("auth-status");
+  const coinBalance = document.getElementById("coinBalance");
+  const purchaseStatus = document.getElementById("purchase-status");
 
   const KICK_AUTH_URL =
     SUPABASE_URL + "/functions/v1/kick-auth-start";
 
+  let currentUser = null;
+  let currentBalance = null;
+
   function updateInterface(user) {
+    currentUser = user;
+
     if (user) {
       const kickUsername =
         user.user_metadata?.kick_username ||
@@ -460,11 +514,18 @@
       authStatus.textContent = "Conectado como " + kickUsername;
       loginButton.hidden = true;
       logoutButton.hidden = false;
+
+      cargarSaldo();
     } else {
       authStatus.textContent = "No has iniciado sesión";
       loginButton.hidden = false;
       logoutButton.hidden = true;
+
+      currentBalance = null;
+      coinBalance.textContent = "🪙 Inicia sesión";
     }
+
+    actualizarBotonesCompra();
   }
 
   loginButton.addEventListener("click", () => {
@@ -502,6 +563,180 @@
   supabaseClient.auth.onAuthStateChange((_event, session) => {
     updateInterface(session?.user ?? null);
   });
+
+  // ======================================
+  // SALDO DEL NPC
+  // ======================================
+
+  async function cargarSaldo() {
+    if (!currentUser) return;
+
+    const { data, error } = await supabaseClient.rpc(
+      "get_my_npc_private_data"
+    );
+
+    if (error) {
+      console.error("Error cargando saldo:", error);
+      currentBalance = null;
+      coinBalance.textContent = "No se pudo cargar el saldo";
+      actualizarBotonesCompra();
+      return;
+    }
+
+    if (!data || data.coins === undefined || data.coins === null) {
+      currentBalance = null;
+      coinBalance.textContent = "NPC no disponible";
+      actualizarBotonesCompra();
+      return;
+    }
+
+    currentBalance = Number(data.coins);
+
+    coinBalance.textContent =
+      "🪙 " + currentBalance.toLocaleString("es-CL") + " COINS";
+
+    actualizarBotonesCompra();
+  }
+
+  // ======================================
+  // MENSAJES DE COMPRA
+  // ======================================
+
+  function mostrarMensajeCompra(mensaje, tipo) {
+    purchaseStatus.textContent = mensaje;
+    purchaseStatus.className = tipo;
+  }
+
+  function limpiarMensajeCompra() {
+    purchaseStatus.textContent = "";
+    purchaseStatus.className = "";
+  }
+
+  // ======================================
+  // BOTONES DE COMPRA
+  // ======================================
+
+  function actualizarBotonesCompra() {
+    const botones = document.querySelectorAll(".buy-button");
+
+    botones.forEach(button => {
+      const loginRequired = !currentUser;
+
+      button.disabled =
+        loginRequired ||
+        button.dataset.processing === "true";
+
+      if (loginRequired) {
+        button.textContent = "Inicia sesión para comprar";
+      } else if (button.dataset.processing !== "true") {
+        button.textContent = "COMPRAR";
+      }
+    });
+  }
+
+  async function comprarProducto(producto, button) {
+    if (!currentUser) {
+      mostrarMensajeCompra(
+        "Debes iniciar sesión con Kick para comprar.",
+        "error"
+      );
+      return;
+    }
+
+    if (button.dataset.processing === "true") return;
+
+    const precio = Number(producto.price);
+
+    if (!Number.isFinite(precio) || precio < 0) {
+      mostrarMensajeCompra(
+        "El precio de este producto no es válido.",
+        "error"
+      );
+      return;
+    }
+
+    if (
+      currentBalance !== null &&
+      currentBalance < precio
+    ) {
+      mostrarMensajeCompra(
+        "No tienes suficientes coins para comprar este producto.",
+        "error"
+      );
+      return;
+    }
+
+    const confirmar = window.confirm(
+      "¿Quieres comprar " + producto.display_name +
+      " por " + formatearCoins(precio) + "?"
+    );
+
+    if (!confirmar) return;
+
+    button.dataset.processing = "true";
+    button.disabled = true;
+    button.textContent = "PROCESANDO...";
+
+    limpiarMensajeCompra();
+
+    try {
+      const { data, error } = await supabaseClient.rpc(
+        "purchase_npc_product",
+        {
+          p_product_id: String(producto.id),
+          p_idempotency_key: crypto.randomUUID()
+        }
+      );
+
+      if (error) throw error;
+
+      if (!data || data.ok !== true) {
+        throw new Error(
+          data?.message ||
+          data?.error ||
+          "La compra no pudo completarse."
+        );
+      }
+
+      if (data.balance !== undefined && data.balance !== null) {
+        currentBalance = Number(data.balance);
+
+        coinBalance.textContent =
+          "🪙 " +
+          currentBalance.toLocaleString("es-CL") +
+          " COINS";
+      } else {
+        await cargarSaldo();
+      }
+
+      mostrarMensajeCompra(
+        "¡Compra realizada! " +
+        producto.display_name +
+        " quedó guardado para tu NPC. " +
+        "No se ha equipado automáticamente.",
+        "success"
+      );
+
+      console.log("Compra realizada:", data);
+
+    } catch (error) {
+      console.error("Error realizando compra:", error);
+
+      mostrarMensajeCompra(
+        error.message || "No se pudo realizar la compra.",
+        "error"
+      );
+
+      await cargarSaldo();
+
+    } finally {
+      button.dataset.processing = "false";
+      button.disabled = false;
+      button.textContent = "COMPRAR";
+
+      actualizarBotonesCompra();
+    }
+  }
 
   // ======================================
   // DIRECTORIO PUBLICO DE NPC
@@ -640,7 +875,7 @@
   }
 
   // ======================================
-  // CATALOGO PUBLICO DE LA TIENDA
+  // CATALOGO DE LA TIENDA
   // ======================================
 
   function formatearCoins(cantidad) {
@@ -684,10 +919,24 @@
     price.className = "shop-price";
     price.textContent = formatearCoins(producto.price);
 
+    const buyButton = document.createElement("button");
+    buyButton.className = "buy-button";
+    buyButton.type = "button";
+    buyButton.textContent = currentUser
+      ? "COMPRAR"
+      : "Inicia sesión para comprar";
+
+    buyButton.disabled = !currentUser;
+
+    buyButton.addEventListener("click", () => {
+      comprarProducto(producto, buyButton);
+    });
+
     card.appendChild(name);
     card.appendChild(categoryText);
     card.appendChild(quantityText);
     card.appendChild(price);
+    card.appendChild(buyButton);
 
     return card;
   }
@@ -767,6 +1016,8 @@
           crearCategoriaTienda("❤️ AUMENTO DE CORAZONES", corazones)
         );
       }
+
+      actualizarBotonesCompra();
 
       console.log(
         "Catálogo cargado correctamente:",
