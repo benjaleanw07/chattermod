@@ -53,10 +53,7 @@
       border:1px solid #60794d;
     }
 
-    #auth-status {
-      color:#bdc8b8;
-      font-size:13px;
-    }
+    #auth-status { color:#bdc8b8; font-size:13px; }
 
     .hero {
       min-height:65vh;
@@ -237,9 +234,26 @@
       image-rendering:pixelated;
     }
 
+    /* CORAZON PIXELADO */
+
     .shop-heart-icon {
-      font-size:65px;
-      line-height:1;
+      width:36px;
+      height:32px;
+      display:inline-block;
+      background:#e52b35;
+      clip-path:polygon(
+        0 25%,12% 25%,12% 0,
+        37% 0,37% 12%,50% 25%,
+        62% 12%,62% 0,87% 0,
+        87% 25%,100% 25%,100% 62%,
+        87% 62%,87% 75%,75% 75%,
+        75% 87%,62% 87%,62% 100%,
+        37% 100%,37% 87%,25% 87%,
+        25% 75%,12% 75%,12% 62%,
+        0 62%
+      );
+      image-rendering:pixelated;
+      filter:drop-shadow(2px 2px 0 #76151c);
     }
 
     .shop-card h4 {
@@ -852,19 +866,17 @@
     return Number(cantidad).toLocaleString("es-CL") + " coins";
   }
 
-  // Obtiene la textura del objeto desde Minecraft 1.20.1.
+  // Texturas de armaduras de Minecraft 1.20.1.
   function obtenerIconoProducto(producto) {
-    if (producto.category === "hearts") {
+    if (producto.category !== "armor") {
       return null;
     }
 
-    let itemId = String(producto.item_id || "").trim();
+    const itemId = String(producto.item_id || "")
+      .trim()
+      .replace(/^minecraft:/, "");
 
-    // Elimina el namespace minecraft: si existe.
-    itemId = itemId.replace(/^minecraft:/, "");
-
-    // Evita construir rutas con caracteres no válidos.
-    if (!/^[a-z0-9_./-]+$/i.test(itemId)) {
+    if (!/^[a-z0-9_]+$/i.test(itemId)) {
       return null;
     }
 
@@ -879,15 +891,19 @@
     const card = document.createElement("article");
     card.className = "shop-card";
 
-    // ICONO DEL PRODUCTO
     const iconContainer = document.createElement("div");
     iconContainer.className = "shop-icon-container";
 
     if (producto.category === "hearts") {
       const heartIcon = document.createElement("span");
       heartIcon.className = "shop-heart-icon";
-      heartIcon.textContent = "❤️";
+      heartIcon.setAttribute(
+        "aria-label",
+        "Corazón pixelado"
+      );
+
       iconContainer.appendChild(heartIcon);
+
     } else {
       const iconUrl = obtenerIconoProducto(producto);
 
