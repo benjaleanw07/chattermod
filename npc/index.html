@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1236,7 +1236,12 @@ async function cargarNPC() {
 
     $("level").textContent = npc.level ?? 1;
     $("kills").textContent = npc.kills ?? 0;
-    $("hearts").textContent = npc.hearts ?? 10;
+
+    // Sumar corazones base y corazones adicionales.
+    const corazonesBase = Number(npc.hearts ?? 10);
+    const corazonesExtra = Number(npc.bonus_hearts ?? 0);
+
+    $("hearts").textContent = corazonesBase + corazonesExtra;
 
     $("experience").textContent =
       (npc.experience ?? 0) + " XP";
@@ -1270,4 +1275,3 @@ cargarNPC();
 
 </body>
 </html>
-```
